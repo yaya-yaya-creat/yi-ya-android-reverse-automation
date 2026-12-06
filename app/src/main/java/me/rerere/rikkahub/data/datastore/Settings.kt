@@ -56,6 +56,12 @@ data class Settings(
     val fastModelReasoningLevel: ReasoningLevel = ReasoningLevel.AUTO,
     // 记忆整理用的模型，没设置时用快速模型
     val memoryModelId: Uuid? = null,
+    // 子代理用的模型；没设置时继承父代理的聊天模型
+    val subagentModelId: Uuid? = null,
+    // 子代理工具开关：关掉后请求里不再带 subagent_* 定义，模型决策更快
+    val enableSubagent: Boolean = true,
+    // 精简工具集：砍掉有 shell 就冗余的小工具，减少每次请求的工具定义体积
+    val trimRedundantTools: Boolean = true,
     val memoryModelReasoningLevel: ReasoningLevel = ReasoningLevel.AUTO,
     val imageGenerationModelId: Uuid = Uuid.random(),
     val enableAutoTitle: Boolean = true,

@@ -60,6 +60,7 @@ import me.rerere.hugeicons.stroke.Rocket01
 import me.rerere.hugeicons.stroke.Upload02
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.ai.ModelPricing
 import me.rerere.rikkahub.data.ai.UsageSource
 import me.rerere.rikkahub.data.db.dao.SourceUsage
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -153,6 +154,11 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
                                 items = usage.models.map { model ->
                                     (model.name ?: stringResource(R.string.stats_page_unknown_model)) to model.totalTokens
                                 },
+                                costs = usage.models.mapNotNull { model ->
+                                    model.cost?.let {
+                                        (model.name ?: stringResource(R.string.stats_page_unknown_model)) to it
+                                    }
+                                }.toMap(),
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             )
                         }
@@ -633,7 +639,12 @@ private fun UsageColumnChart(
 
 /** 单色横向条形排行，条长按第一名缩放，右侧标出用量和占比 */
 @Composable
-private fun RankingCard(title: String, items: List<Pair<String, Long>>, modifier: Modifier = Modifier) {
+private fun RankingCard(
+    title: String,
+    items: List<Pair<String, Long>>,
+    modifier: Modifier = Modifier,
+    costs: Map<String, Double> = emptyMap(),
+) {
     val otherLabel = stringResource(R.string.stats_page_other)
     val rows = remember(items, otherLabel) {
         val sorted = items.filter { it.second > 0 }.sortedByDescending { it.second }
@@ -659,6 +670,7 @@ private fun RankingCard(title: String, items: List<Pair<String, Long>>, modifier
                     tokens = tokens,
                     fraction = tokens.toFloat() / max,
                     share = tokens.toFloat() / total,
+                    cost = costs[label],
                 )
             }
         }
@@ -666,7 +678,7 @@ private fun RankingCard(title: String, items: List<Pair<String, Long>>, modifier
 }
 
 @Composable
-private fun RankingRow(label: String, tokens: Long, fraction: Float, share: Float) {
+private fun RankingRow(label: String, tokens: Long, fraction: Float, share: Float, cost: Double? = null) {
     val barColor = MaterialTheme.colorScheme.primary
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -681,7 +693,8 @@ private fun RankingRow(label: String, tokens: Long, fraction: Float, share: Floa
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${formatTokens(tokens)} · ${"%.0f".format(share * 100)}%",
+                text = "${formatTokens(tokens)} · ${"%.0f".format(share * 100)}%" +
+                    (cost?.let { " · " + ModelPricing.format(it) } ?: ""),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

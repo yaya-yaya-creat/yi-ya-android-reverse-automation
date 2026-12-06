@@ -11,8 +11,13 @@ import me.rerere.rikkahub.data.skills.SkillFrontmatterParser
 import me.rerere.rikkahub.data.skills.SkillMetadata
 import me.rerere.rikkahub.data.skills.SkillPaths
 
-// 与 Agent Skills 规范的 description 上限一致
-private const val MAX_SKILL_DESCRIPTION_LENGTH = 1024
+// 技能描述是给模型做选择的，超过一两句就是纯噪声：
+// 51 个内置技能各带 1k 描述会把 system prompt 撑到 3 万多 token，首字和成本都被拖死。
+private const val MAX_SKILL_DESCRIPTION_LENGTH = 120
+
+// 技能多到这个数以上时进一步只留首句，让模型靠名字自己判断
+private const val MANY_SKILLS_THRESHOLD = 20
+private const val SHORT_SKILL_DESCRIPTION_LENGTH = 64
 
 fun createSkillTools(
     enabledSkills: Set<String>,
@@ -29,6 +34,11 @@ fun createSkillTools(
                 Call this tool when the user's request matches one of the available skills.
             """.trimIndent(),
             systemPrompt = { _, _ ->
+                val descLimit = if (available.size > MANY_SKILLS_THRESHOLD) {
+                    SHORT_SKILL_DESCRIPTION_LENGTH
+                } else {
+                    MAX_SKILL_DESCRIPTION_LENGTH
+                }
                 buildString {
                     appendLine("**Skills**")
                     appendLine("You have access to the following skills. Use the `use_skill` tool to load a skill's instructions when the user's request matches.")
@@ -37,7 +47,7 @@ fun createSkillTools(
                         appendLine("  <skill>")
                         // 技能可能来自第三方导入，转义并限长，防止 name/description 闭合标签注入任意系统提示
                         appendLine("    <name>${skill.name.escapeXml()}</name>")
-                        appendLine("    <description>${skill.description.take(MAX_SKILL_DESCRIPTION_LENGTH).escapeXml()}</description>")
+                        appendLine("    <description>${skill.description.take(descLimit).escapeXml()}</description>")
                         appendLine("  </skill>")
                     }
                     append("</available_skills>")

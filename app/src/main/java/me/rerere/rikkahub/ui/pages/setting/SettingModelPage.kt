@@ -140,6 +140,11 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
         providers = settings.providers,
         type = ModelType.CHAT,
     )
+    val subagentModel = rememberModelListState(
+        modelId = settings.subagentModelId,
+        providers = settings.providers,
+        type = ModelType.CHAT,
+    )
     val translateModel = rememberModelListState(
         modelId = settings.translateModeId,
         providers = settings.providers,
@@ -167,6 +172,16 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
                     state = chatModel,
                     iconContainerColor = containerColor,
                     iconContentColor = contentColor,
+                )
+                modelItem(
+                    icon = HugeIcons.Brain02,
+                    title = R.string.setting_model_page_subagent_model,
+                    description = R.string.setting_model_page_subagent_model_desc,
+                    state = subagentModel,
+                    iconContainerColor = containerColor,
+                    iconContentColor = contentColor,
+                    placeholder = R.string.setting_model_page_subagent_model_follow_chat,
+                    onClear = { vm.updateSettings { latest -> latest.copy(subagentModelId = null) } },
                 )
             }
         }
@@ -207,6 +222,20 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
                         vm.updateSettings { latest -> latest.copy(enableSuggestion = it) }
                     },
                     headlineContent = { Text(stringResource(R.string.setting_model_page_enable_suggestion)) },
+                )
+                switchItem(
+                    checked = settings.enableSubagent,
+                    onCheckedChange = {
+                        vm.updateSettings { latest -> latest.copy(enableSubagent = it) }
+                    },
+                    headlineContent = { Text(stringResource(R.string.setting_model_page_enable_subagent)) },
+                )
+                switchItem(
+                    checked = settings.trimRedundantTools,
+                    onCheckedChange = {
+                        vm.updateSettings { latest -> latest.copy(trimRedundantTools = it) }
+                    },
+                    headlineContent = { Text(stringResource(R.string.setting_model_page_trim_tools)) },
                 )
             }
         }
@@ -274,6 +303,9 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
     }
     ModelListSheet(state = memoryModel) {
         vm.updateSettings { latest -> latest.copy(memoryModelId = it.id) }
+    }
+    ModelListSheet(state = subagentModel) {
+        vm.updateSettings { latest -> latest.copy(subagentModelId = it.id) }
     }
     ModelListSheet(state = translateModel) {
         vm.updateSettings { latest -> latest.copy(translateModeId = it.id) }

@@ -6,8 +6,15 @@ import kotlinx.serialization.json.jsonObject
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.mcp.McpManager
+import me.rerere.rikkahub.data.ai.subagent.SubagentManager
+import me.rerere.rikkahub.data.ai.subagent.SubagentParent
+import me.rerere.rikkahub.data.ai.subagent.buildChildTools
+import me.rerere.rikkahub.data.ai.subagent.buildSubagentTools
+import me.rerere.workspace.WorkspaceStorageArea
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.files.FileFolders
@@ -25,6 +32,13 @@ import kotlin.uuid.Uuid
 private const val TAG = "ChatToolFactory"
 private const val MAX_TOOL_OUTPUT_CHARS = 32 * 1024
 private const val TOOL_OUTPUT_PREVIEW_CHARS = 4 * 1024
+
+// 工作区有 shell 之后，这些工具完全冗余：同样的活一条命令就能干，
+// 但它们每次请求都要带完整 schema。默认不发给模型，设置里可以关掉这个裁剪。
+private val REDUNDANT_WITH_SHELL = setOf(
+    "calculator", "regex_tool", "zip_tool", "qr_tool",
+    "file_convert", "chart_display", "clipboard_tool", "get_screen_time",
+)
 
 // 搜索结果的体积由用户设置的结果数决定，且结果列表 UI 与引用跳转都依赖完整的 JSON 结构，不参与截断
 private val TOOLS_WITHOUT_OUTPUT_TRUNCATION = setOf("search_web")
@@ -98,6 +112,9 @@ class ChatToolFactory(
     private val workspaceRepository: WorkspaceRepository,
     private val backgroundShellManager: BackgroundShellManager,
     private val dshPluginHost: me.rerere.rikkahub.data.dsh.DshPluginHost,
+    private val subagentManager: SubagentManager,
+    /** 延迟解析，打破 ChatRequestFactory ↔ ChatToolFactory 的构造循环 */
+    private val requestFactoryLazy: Lazy<ChatRequestFactory>,
 ) {
     suspend fun createTools(
         settings: Settings,
@@ -105,6 +122,10 @@ class ChatToolFactory(
         model: Model,
         conversationId: Uuid,
         workspaceCwd: String? = null,
+        /** 子代理深度：父代理 0，每派一层 +1 */
+        depth: Int = 0,
+        /** 本轮解析出的 provider 配置，子代理要复用它发请求 */
+        providerSetting: ProviderSetting? = null,
     ): List<Tool> {
         val workspaceTools =
             createWorkspaceToolsIfReady(
@@ -120,11 +141,66 @@ class ChatToolFactory(
             if (shouldUseExternalWebSearch(assistant, model)) {
                 addAll(createSearchTools(settings))
             }
-            addAll(localTools.getTools(assistant.localTools))
+            val localToolList = localTools.getTools(assistant.localTools)
+            addAll(
+                if (settings.trimRedundantTools) {
+                    localToolList.filterNot { it.name in REDUNDANT_WITH_SHELL }
+                } else {
+                    localToolList
+                },
+            )
             if (assistant.enableRecentChatsReference) {
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
             addAll(workspaceTools)
+            // 子代理：深度到顶或还没解析出 provider 时不给，免得模型看得见却用不了
+            if (providerSetting != null && settings.enableSubagent) {
+                runCatching {
+                    addAll(
+                        buildSubagentTools(
+                            manager = subagentManager,
+                            parent = SubagentParent(
+                                settings = settings,
+                                assistant = assistant,
+                                model = model,
+                                providerSetting = providerSetting,
+                                conversationId = conversationId,
+                                workspaceCwd = workspaceCwd,
+                                depth = depth,
+                                listWorkspaceFiles = { dir ->
+                                    val wid = assistant.workspaceId?.toString()
+                                    if (wid == null) {
+                                        emptyList()
+                                    } else {
+                                        runCatching {
+                                            workspaceRepository.listFiles(wid, WorkspaceStorageArea.LINUX, dir)
+                                        }.getOrElse { emptyList() }
+                                    }
+                                },
+                                buildTools = { childDepth, inst ->
+                                    createTools(
+                                        settings = settings,
+                                        assistant = assistant,
+                                        model = model,
+                                        conversationId = conversationId,
+                                        workspaceCwd = workspaceCwd,
+                                        depth = childDepth,
+                                        providerSetting = providerSetting,
+                                    ) + if (inst != null) buildChildTools(subagentManager, inst) else emptyList()
+                                },
+                                buildAgent = { turn, messages, take ->
+                                    requestFactoryLazy.value.createAgent(
+                                        turn = turn,
+                                        messages = messages,
+                                        processingStatus = kotlinx.coroutines.flow.MutableStateFlow<String?>(null),
+                                        takePendingParts = take,
+                                    )
+                                },
+                            ),
+                        ),
+                    )
+                }.onFailure { Log.w(TAG, "subagent tools failed: " + it.message) }
+            }
             // DSH 插件注册的工具
             runCatching { addAll(dshPluginHost.buildPluginTools()) }
                 .onFailure { Log.w(TAG, "plugin tools failed: " + it.message) }

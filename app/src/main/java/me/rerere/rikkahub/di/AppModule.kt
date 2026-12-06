@@ -3,6 +3,7 @@ package me.rerere.rikkahub.di
 import kotlinx.serialization.json.Json
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
+import me.rerere.rikkahub.data.ai.subagent.SubagentManager
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.event.AppEventBus
@@ -97,6 +98,10 @@ val appModule = module {
     }
 
     single {
+        SubagentManager(context = get())
+    }
+
+    single {
         ChatToolFactory(
             context = get(),
             memoryRepository = get(),
@@ -107,6 +112,8 @@ val appModule = module {
             workspaceRepository = get(),
             backgroundShellManager = get(),
             dshPluginHost = get(),
+            subagentManager = get(),
+            requestFactoryLazy = lazy { get<ChatRequestFactory>() },
         )
     }
 
@@ -144,6 +151,7 @@ val appModule = module {
             filesManager = get(),
             folderRepository = get(),
             backgroundShellManager = get(),
+            subagentManager = get(),
         )
     }
 

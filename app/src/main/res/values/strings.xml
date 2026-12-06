@@ -1795,6 +1795,16 @@
   <string name="setting_model_page_memory_model">Memory Consolidation Model</string>
   <string name="setting_model_page_memory_model_desc">Model used to organize conversations into long-term memory in the background; uses the fast model when not set</string>
   <string name="setting_model_page_memory_model_follow_fast">Same as fast model</string>
+  <string name="setting_model_page_trim_tools">Trim redundant tools</string>
+  <string name="setting_model_page_trim_tools_desc">Drop calculator / regex / zip / qr / convert / chart / clipboard / screen-time tools that a workspace shell already covers</string>
+  <string name="tile_new_chat">New chat</string>
+  <string name="widget_ask_ai_title">问 AI</string>
+  <string name="widget_ask_ai_hint">点一下开始</string>
+  <string name="setting_model_page_enable_subagent">Subagent tools</string>
+  <string name="setting_model_page_enable_subagent_desc">When off, requests carry no subagent_* tool definitions at all</string>
+  <string name="setting_model_page_subagent_model">Subagent Model</string>
+  <string name="setting_model_page_subagent_model_desc">Model used by subagents for delegated tasks; inherits the chat model when not set</string>
+  <string name="setting_model_page_subagent_model_follow_chat">Same as chat model</string>
   <string name="background_tasks_running">Background tasks: %1$d running</string>
   <string name="background_tasks_title">Background tasks</string>
   <string name="background_tasks_empty">No background tasks in this conversation</string>

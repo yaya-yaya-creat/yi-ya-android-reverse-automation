@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import me.rerere.rikkahub.data.ai.ModelPricing
 import me.rerere.rikkahub.data.ai.UsageSource
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
@@ -55,6 +56,8 @@ data class ModelUsageItem(
     // 模型已被删除且没有名称快照时为空
     val name: String?,
     val totalTokens: Long,
+    // 按内置单价估算的花费（美元）；单价表里没有这个模型时为 null
+    val cost: Double? = null,
 )
 
 data class UsageStats(
@@ -148,6 +151,11 @@ class StatsVM(
                 ModelUsageItem(
                     name = model?.displayName?.ifBlank { null } ?: model?.modelId ?: usage.modelName,
                     totalTokens = usage.promptTokens + usage.completionTokens,
+                    cost = ModelPricing.estimate(
+                        modelName = usage.modelName ?: model?.modelId,
+                        promptTokens = usage.promptTokens.toLong(),
+                        completionTokens = usage.completionTokens.toLong(),
+                    ),
                 )
             }
             _usage.value = UsageStats(

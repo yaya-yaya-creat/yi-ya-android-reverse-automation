@@ -122,7 +122,10 @@ import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
+import me.rerere.rikkahub.data.ai.subagent.SubagentManager
 import me.rerere.rikkahub.ui.components.ai.ArmorBadge
+import me.rerere.rikkahub.ui.components.ai.SubagentCapsule
+import me.rerere.rikkahub.ui.components.ai.SubagentSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatTopBarCapsule
 import me.rerere.rikkahub.ui.components.ai.FilesPicker
@@ -907,6 +910,14 @@ private fun TopBar(
     val titleState = useEditState<String> {
         onUpdateTitle(it)
     }
+    val subagentManager: SubagentManager = koinInject()
+    val subagentSnapshots by subagentManager.snapshots.collectAsStateWithLifecycle()
+    val conversationSubagents = remember(subagentSnapshots, conversation.id) {
+        subagentSnapshots.values
+            .filter { it.conversationId == conversation.id.toString() }
+            .sortedBy { it.startedAt }
+    }
+    var showSubagentSheet by remember { mutableStateOf(false) }
 
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -969,6 +980,10 @@ private fun TopBar(
                 showBackground = showCapsuleBackground,
                 modifier = Modifier.padding(start = 4.dp, end = 8.dp),
             ) {
+                SubagentCapsule(
+                    snapshots = conversationSubagents,
+                    onClick = { showSubagentSheet = true },
+                )
                 IconButton(
                     onClick = {
                         onNewChat()
@@ -985,6 +1000,15 @@ private fun TopBar(
             }
         },
     )
+    if (showSubagentSheet) {
+        SubagentSheet(
+            manager = subagentManager,
+            conversationId = conversation.id,
+            snapshots = conversationSubagents,
+            onDismiss = { showSubagentSheet = false },
+        )
+    }
+
     titleState.EditStateContent { title, onUpdate ->
         AlertDialog(
             onDismissRequest = {

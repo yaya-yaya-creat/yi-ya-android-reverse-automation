@@ -23,7 +23,7 @@
     tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.READ_CALENDAR" />
   <uses-permission android:name="android.permission.WRITE_CALENDAR" />
-  <!-- 富江版：把模型能用到的高危权限全申明出来。声明不等于授予，
+  <!-- 定制版：把模型能用到的高危权限全申明出来。声明不等于授予，
        但只有声明了 adb / Shizuku 才能 pm grant 上去（WRITE_SECURE_SETTINGS、
        MANAGE_EXTERNAL_STORAGE 这类签名级权限都靠这一步）。 -->
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -83,7 +83,7 @@
     android:theme="@style/Theme.Rikkahub"
     android:usesCleartextTraffic="true"
     tools:targetApi="33">
-    <!-- 富江版：Device Owner 壳子。拿到 DO 之后可静默授权/卸载，不用 root。
+    <!-- 定制版：Device Owner 壳子。拿到 DO 之后可静默授权/卸载，不用 root。
          激活：adb shell dpm set-device-owner me.rerere.rikkahub/.admin.RikkaDeviceAdminReceiver -->
     <service
       android:name=".service.KeepAliveService"
@@ -127,6 +127,21 @@
         <category android:name="android.intent.category.DEFAULT" />
 
         <data android:mimeType="text/plain" />
+      </intent-filter>
+      <!-- 从相册、微信、浏览器直接分享图片或 PDF 进来 -->
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+
+        <category android:name="android.intent.category.DEFAULT" />
+
+        <data android:mimeType="image/*" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+
+        <category android:name="android.intent.category.DEFAULT" />
+
+        <data android:mimeType="application/pdf" />
       </intent-filter>
       <intent-filter>
         <action android:name="android.intent.action.PROCESS_TEXT" />
@@ -278,6 +293,26 @@
         android:value="androidx.startup"
         tools:node="remove" />
     </provider>
+    <service
+      android:name=".service.NewChatTileService"
+      android:exported="true"
+      android:icon="@drawable/ic_tile_new_chat"
+      android:label="@string/tile_new_chat"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+    <receiver
+      android:name=".widget.AskAiWidgetProvider"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_ask_ai_info" />
+    </receiver>
   </application>
 
 </manifest>
